@@ -248,7 +248,6 @@ def analyze_offline():
         print_error(f"'{ip_text.strip()}' is not a valid IP address.")
 
 
-# ----- save_report() -----
 def save_report():
     """Feature 4: save the last result to a timestamped JSON file."""
     if not last_result:
