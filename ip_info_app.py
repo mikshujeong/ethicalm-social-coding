@@ -84,18 +84,61 @@ def get_ip_details(ip):
 # Offline analysis (no internet needed)
 # ---------------------------------------------------------------------------
 def ipv4_class(first_octet):
-    """TODO (Madrid, feature/offline-analysis): Return the classful network class of an IPv4 address."""
-    return "?"
+    """Return the classful network class of an IPv4 address."""
+    if first_octet < 128:
+        return "A"
+    if first_octet < 192:
+        return "B"
+    if first_octet < 224:
+        return "C"
+    if first_octet < 240:
+        return "D (Multicast)"
+    return "E (Experimental)"
+
+
+# 100.64.0.0/10 is "shared address space" used by ISPs for Carrier-Grade NAT
+CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
 
 
 def ip_scope(ip):
-    """TODO (Madrid, feature/offline-analysis): Describe what kind of address this is."""
-    return "Unknown"
+    """Describe what kind of address this is (public, private, loopback...)."""
+    if ip.is_unspecified:
+        return "Unspecified (0.0.0.0 / ::)"
+    if ip.is_loopback:
+        return "Loopback"
+    if ip.is_link_local:
+        return "Link-local"
+    if ip.is_multicast:
+        return "Multicast"
+    if ip.version == 4 and ip in CGNAT_NETWORK:
+        return "Shared / CGNAT (ISP-level NAT)"
+    if ip.is_private:
+        return "Private (not routable on the internet)"
+    if ip.is_reserved:
+        return "Reserved"
+    if ip.is_global:
+        return "Public (globally routable)"
+    return "Other / special-purpose"
 
 
 def analyze_ip(ip_text):
-    """TODO (Madrid, feature/offline-analysis): Analyze an IP locally; return (label, value) rows."""
-    return [("Address", ip_text.strip())]
+    """
+    Analyze an IP address locally using Python's ipaddress module.
+    Returns a list of (label, value) rows. Raises ValueError if invalid.
+    """
+    ip = ipaddress.ip_address(ip_text.strip())
+    rows = [("Address", str(ip)), ("Version", f"IPv{ip.version}")]
+
+    if ip.version == 4:
+        octets = str(ip).split(".")
+        rows.append(("Class", ipv4_class(int(octets[0]))))
+        rows.append(("Binary", ".".join(f"{int(o):08b}" for o in octets)))
+    else:
+        rows.append(("Expanded", ip.exploded))
+        rows.append(("Compressed", ip.compressed))
+
+    rows.append(("Scope", ip_scope(ip)))
+    return rows
 
 
 # ---------------------------------------------------------------------------
@@ -117,8 +160,12 @@ def lookup_other_ip():
 
 
 def analyze_offline():
-    """TODO (Madrid, feature/offline-analysis): Feature 3: analyze an address without internet."""
-    print("Not implemented yet.")
+    """Feature 3: analyze an address without using the internet."""
+    ip_text = input("Enter an IPv4 or IPv6 address: ")
+    try:
+        print_table("IP Address Analysis", analyze_ip(ip_text))
+    except ValueError:
+        print_error(f"'{ip_text.strip()}' is not a valid IP address.")
 
 
 def save_report():
