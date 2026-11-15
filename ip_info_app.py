@@ -71,13 +71,43 @@ def print_success(message):
 # API functions
 # ---------------------------------------------------------------------------
 def get_public_ip(url):
-    """TODO (Chong, feature/api-integration): Call an ipify endpoint and return the public IP, or None."""
-    return None
+    """
+    Call an ipify endpoint and return the public IP as a string.
+    Returns None if the request fails (e.g. no IPv6 connectivity).
+    """
+    try:
+        response = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
+        response.raise_for_status()
+        return response.json().get("ip")
+    except (requests.exceptions.RequestException, ValueError):
+        return None
 
 
 def get_ip_details(ip):
-    """TODO (Chong, feature/api-integration): Return ipapi.co details for an IP as a dict, or None."""
-    return None
+    """
+    Look up geolocation/ISP/ASN details for an IP using ipapi.co.
+    Returns a dict on success, or None on failure (prints the reason).
+    """
+    try:
+        response = requests.get(DETAILS_URL.format(ip=ip), headers=HEADERS,
+                                timeout=TIMEOUT)
+        if response.status_code == 429:
+            print_error("API rate limit reached. Please wait and try again.")
+            return None
+        response.raise_for_status()
+        data = response.json()
+    except ValueError:
+        print_error("The details API returned an unreadable response.")
+        return None
+    except requests.exceptions.RequestException as err:
+        print_error(f"Could not reach the details API: {err}")
+        return None
+
+    # ipapi.co returns {"error": true, "reason": "..."} for private/invalid IPs
+    if data.get("error"):
+        print_error(f"API could not look up {ip}: {data.get('reason', 'Unknown')}")
+        return None
+    return data
 
 
 # ---------------------------------------------------------------------------
