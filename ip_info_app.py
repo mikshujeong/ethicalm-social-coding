@@ -249,8 +249,18 @@ def analyze_offline():
 
 
 def save_report():
-    """TODO (Madrid, feature/report-tests-docs): Feature 4: save the last result to a JSON file."""
-    print("Not implemented yet.")
+    """Feature 4: save the last result to a timestamped JSON file."""
+    if not last_result:
+        print_error("Nothing to save yet. Run option 1 or 2 first.")
+        return
+    filename = f"ip_report_{datetime.now():%Y%m%d_%H%M%S}.json"
+    try:
+        with open(filename, "w", encoding="utf-8") as f:
+            json.dump(last_result, f, indent=4)
+    except OSError as err:
+        print_error(f"Could not save the report: {err}")
+        return
+    print_success(f"Report saved to {filename}")
 
 
 # ---------------------------------------------------------------------------
