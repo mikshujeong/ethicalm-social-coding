@@ -51,11 +51,17 @@ last_result = {}
 # Display helpers
 # ---------------------------------------------------------------------------
 def print_table(title, rows):
-    """TODO (Lee, feature/display-menu): Print (label, value) rows as a table."""
-    print(title)
-    for label, value in rows:
-        print(f"  {label}: {value}")
+    """Print a list of (label, value) pairs as a bordered two-column table."""
+    label_w = max(len(str(label)) for label, _ in rows)
+    value_w = max(len(str(value)) for _, value in rows)
+    border = "+" + "-" * (label_w + 2) + "+" + "-" * (value_w + 2) + "+"
 
+    print()
+    print(CYAN + BOLD + title + RESET)
+    print(border)
+    for label, value in rows:
+        print(f"| {YELLOW}{str(label):<{label_w}}{RESET} | {str(value):<{value_w}} |")
+    print(border)
 
 def print_error(message):
     """Print an error message in red."""
@@ -102,18 +108,62 @@ def analyze_ip(ip_text):
 # Menu actions
 # ---------------------------------------------------------------------------
 def details_to_rows(data):
-    """TODO (Lee, feature/display-menu): Convert an ipapi.co response into display rows."""
-    return list(data.items())
+    """Convert an ipapi.co response into display rows, plus a map link."""
+    rows = []
+    for label, key in DETAIL_FIELDS:
+        value = data.get(key)
+        # Check for None/"" instead of using "or", so a value of 0 still shows
+        rows.append((label, "N/A" if value in (None, "") else value))
+    lat, lon = data.get("latitude"), data.get("longitude")
+    if lat is not None and lon is not None:
+        rows.append(("Map Link", f"https://www.google.com/maps?q={lat},{lon}"))
+    return rows
 
 
 def show_my_ip():
-    """TODO (Lee, feature/display-menu): Feature 1: show this computer's public IPv4/IPv6 and details."""
-    print("Not implemented yet.")
+    """Feature 1: show this computer's public IPv4/IPv6 and their details."""
+    global last_result
+    print("\nFetching your public IP addresses...")
+    ipv4 = get_public_ip(IPV4_URL)
+    ipv6 = get_public_ip(IPV6_URL)
+
+    print_table("Your Public IP Addresses", [
+        ("IPv4", ipv4 or "Not available"),
+        ("IPv6", ipv6 or "Not available (network may not support IPv6)"),
+    ])
+
+    last_result = {"timestamp": datetime.now().isoformat(),
+                   "ipv4": ipv4, "ipv6": ipv6}
+
+    # Look up details for whichever address(es) we found
+    for label, ip in (("IPv4", ipv4), ("IPv6", ipv6)):
+        if ip:
+            data = get_ip_details(ip)
+            if data:
+                print_table(f"{label} Details", details_to_rows(data))
+                last_result[f"{label.lower()}_details"] = data
 
 
 def lookup_other_ip():
-    """TODO (Lee, feature/display-menu): Feature 2: look up details for any public IP."""
-    print("Not implemented yet.")
+    """Feature 2: look up details for any public IP the user enters."""
+    global last_result
+    ip_text = input("Enter an IPv4 or IPv6 address: ").strip()
+    try:
+        ip = ipaddress.ip_address(ip_text)  # validate before calling the API
+    except ValueError:
+        print_error(f"'{ip_text}' is not a valid IP address.")
+        return
+    if not ip.is_global:
+        # Private/loopback/etc. addresses have no public location data
+        print_error(f"{ip_text} is not a public address ({ip_scope(ip)}). "
+                    "Use option 3 to analyze it offline.")
+        return
+
+    data = get_ip_details(ip_text)
+    if data:
+        print_table(f"Details for {ip_text}", details_to_rows(data))
+        last_result = {"timestamp": datetime.now().isoformat(),
+                       "lookup": data}
 
 
 def analyze_offline():
