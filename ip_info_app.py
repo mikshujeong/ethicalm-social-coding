@@ -4,6 +4,10 @@ import os
 from datetime import datetime
 
 import requests
+import bulk_lookup
+import fallback_api
+import reverse_dns
+import subnet_calc
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -211,7 +215,7 @@ def show_my_ip():
     # Look up details for whichever address(es) we found
     for label, ip in (("IPv4", ipv4), ("IPv6", ipv6)):
         if ip:
-            data = get_ip_details(ip)
+            data = get_details_safe(ip)
             if data:
                 print_table(f"{label} Details", details_to_rows(data))
                 last_result[f"{label.lower()}_details"] = data
@@ -232,7 +236,7 @@ def lookup_other_ip():
                     "Use option 3 to analyze it offline.")
         return
 
-    data = get_ip_details(ip_text)
+    data = get_details_safe(ip_text)
     if data:
         print_table(f"Details for {ip_text}", details_to_rows(data))
         last_result = {"timestamp": datetime.now().isoformat(),
@@ -266,11 +270,69 @@ def save_report():
 # ---------------------------------------------------------------------------
 # Main program
 # ---------------------------------------------------------------------------
+
+
+# ---------------------------------------------------------------------------
+# Project Activity 4 features
+# ---------------------------------------------------------------------------
+
+def get_details_safe(ip):
+    """ipapi.co first; if it fails (e.g. rate limited), use the backup APIs."""
+    return fallback_api.get_details_with_fallback(ip, get_ip_details)
+
+
+def subnet_calculator_menu():
+    """Feature 5: subnet calculator (offline)."""
+    global last_result
+    cidr = input("Enter an address with prefix (e.g. 192.168.1.0/24): ").strip()
+    try:
+        info = subnet_calc.calculate_subnet(cidr)
+    except ValueError as err:
+        print(YELLOW + f"Invalid input: {err}" + RESET)
+        return
+    print_table("Subnet Calculator", subnet_calc.subnet_rows(info))
+    last_result = {"timestamp": datetime.now().isoformat(), "subnet": info}
+
+
+def reverse_dns_menu():
+    """Feature 7: reverse DNS lookup."""
+    global last_result
+    ip = input("Enter an IPv4 or IPv6 address: ").strip()
+    try:
+        info = reverse_dns.reverse_lookup(ip)
+    except ValueError:
+        print(YELLOW + f"'{ip}' is not a valid IP address." + RESET)
+        return
+    print_table("Reverse DNS Lookup", reverse_dns.reverse_dns_rows(info))
+    last_result = {"timestamp": datetime.now().isoformat(), "reverse_dns": info}
+
+
+def bulk_lookup_menu():
+    """Feature 8: look up every IP in a text file and save a CSV."""
+    path = input("Path of the text file (one IP per line) [sample_ips.txt]: ").strip()
+    path = path or "sample_ips.txt"
+    try:
+        ips = bulk_lookup.read_ip_list(path)
+    except OSError:
+        print(YELLOW + f"Could not open '{path}'." + RESET)
+        return
+    if not ips:
+        print(YELLOW + "The file has no IP addresses." + RESET)
+        return
+    print(f"\nLooking up {len(ips)} address(es)...")
+    rows = bulk_lookup.bulk_lookup(ips, get_details_safe)
+    print_table("Bulk Lookup Summary", list(bulk_lookup.summarize(rows).items()))
+    print(f"Results saved to {bulk_lookup.export_csv(rows)}")
+
+
 MENU = {
     "1": ("Show my public IP information", show_my_ip),
     "2": ("Look up another IP address", lookup_other_ip),
     "3": ("Analyze an IP address (offline)", analyze_offline),
     "4": ("Save last result to a JSON file", save_report),
+    "5": ("Subnet calculator (offline)", subnet_calculator_menu),
+    "6": ("Reverse DNS lookup", reverse_dns_menu),
+    "7": ("Bulk lookup from a file (CSV export)", bulk_lookup_menu),
 }
 
 
@@ -290,7 +352,7 @@ def main():
         if choice in MENU:
             MENU[choice][1]()
         else:
-            print_error("Invalid choice. Please enter 0-4.")
+            print_error("Invalid choice. Please enter 0-7.")
 
 
 if __name__ == "__main__":
