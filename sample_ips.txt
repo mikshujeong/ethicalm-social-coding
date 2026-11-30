@@ -1,0 +1,9 @@
+# Sample input for menu option 7 (bulk lookup)
+# One IP per line. Lines starting with # are ignored.
+8.8.8.8          # Google DNS
+1.1.1.1          # Cloudflare DNS
+208.67.222.222   # OpenDNS
+2001:4860:4860::8888
+192.168.1.1      # private: skipped, no API call
+100.64.0.5       # CGNAT: skipped, no API call
+not-an-ip        # invalid: reported in the CSV
