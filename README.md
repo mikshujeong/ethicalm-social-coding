@@ -65,3 +65,35 @@ README.md             this file
 2. Commit your changes and push the branch
 3. Open a pull request, and have at least one teammate review it
 4. Merge into `main` after review and passing tests
+
+## New in Project Activity 4
+
+| # | Menu option / feature | What it does | Owner |
+|---|---|---|---|
+| 5 | Subnet calculator (offline) | Enter a CIDR such as 192.168.10.37/26; shows network, mask, wildcard, broadcast, usable host range and host counts. Handles /31, /32 and IPv6 | Madrid |
+| - | Backup API providers (automatic) | If ipapi.co fails or is rate limited (HTTP 429), the app automatically tries ipwho.is, then ip-api.com | Chong |
+| 6 | Reverse DNS lookup | Shows the hostname (PTR record) of an IP, e.g. 8.8.8.8 -> dns.google | Ablaza |
+| 7 | Bulk lookup from a file | Reads one IP per line from a text file (try sample_ips.txt) and saves the results to a CSV. Private and invalid IPs are skipped to save API quota | Lee |
+
+### Automated testing (CI/CD)
+
+Every push and every pull request into main triggers the GitHub Actions
+workflow in .github/workflows/. It installs the dependencies, checks for
+syntax errors with flake8, and runs all unit tests on Python 3.10 and 3.12.
+Branch protection only allows a pull request to be merged into main when
+every check is green and at least one teammate has approved it.
+
+Run the same tests yourself before pushing:
+
+    python3 -m unittest discover -v
+
+All tests use mocked/fake network calls, so they run offline.
+
+### New files
+
+    subnet_calc.py      test_subnet_calc.py    subnet calculator
+    fallback_api.py     test_fallback_api.py   backup API providers
+    reverse_dns.py      test_reverse_dns.py    reverse DNS lookup
+    bulk_lookup.py      test_bulk_lookup.py    bulk lookup + CSV export
+    sample_ips.txt                             example input for option 7
+    .github/workflows/                         CI pipeline
